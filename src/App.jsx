@@ -19,6 +19,7 @@ function aplanar() {
 }
 
 export default function App() {
+  const [tab, setTab] = useState('sinAbrir') // 'sinAbrir' | 'abiertas'
   const [abierta, setAbierta] = useState(null) // n de la pregunta abierta
   const [visitadas, setVisitadas] = useState(() => new Set()) // ya abiertas alguna vez
   const [letraActiva, setLetraActiva] = useState(null)
@@ -29,20 +30,45 @@ export default function App() {
 
   const planas = useMemo(aplanar, [])
 
-  // Letras únicas presentes, ordenadas alfabéticamente.
-  const letras = useMemo(() => {
-    const set = new Set(planas.map((p) => p.letra))
-    return [...set].sort((a, b) => a.localeCompare(b, 'es'))
-  }, [planas])
+  // Condición base de pertenencia a la pestaña activa.
+  const enTabBase = useCallback(
+    (p) => (tab === 'sinAbrir' ? !visitadas.has(p.n) : visitadas.has(p.n)),
+    [tab, visitadas],
+  )
 
-  // Primera pregunta de cada letra (destino del salto).
+  // Para mostrar: en "Sin abrir" mantenemos visible la que acabas de abrir
+  // (para que alcances a leer la respuesta) hasta que abras otra o la cierres.
+  const enTabVista = useCallback(
+    (p) =>
+      tab === 'sinAbrir'
+        ? !visitadas.has(p.n) || abierta === p.n
+        : visitadas.has(p.n),
+    [tab, visitadas, abierta],
+  )
+
+  const totalSinAbrir = planas.length - visitadas.size
+  const totalAbiertas = visitadas.size
+
+  // Letras presentes en la pestaña activa, ordenadas alfabéticamente.
+  const letras = useMemo(() => {
+    const set = new Set(planas.filter(enTabBase).map((p) => p.letra))
+    return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+  }, [planas, enTabBase])
+
+  // Primera pregunta de cada letra dentro de la pestaña (destino del salto).
   const primeraPorLetra = useMemo(() => {
     const map = {}
     for (const p of planas) {
-      if (!(p.letra in map)) map[p.letra] = p.n
+      if (enTabBase(p) && !(p.letra in map)) map[p.letra] = p.n
     }
     return map
-  }, [planas])
+  }, [planas, enTabBase])
+
+  const cambiarTab = (t) => {
+    setTab(t)
+    setFiltroLetra(null)
+    setLetraActiva(null)
+  }
 
   const irALetra = useCallback(
     (letra) => {
@@ -140,10 +166,33 @@ export default function App() {
           <p>Haz clic en cualquier pregunta para ver explicaciones detalladas.</p>
         </header>
 
+        <div className="tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'sinAbrir'}
+            className={`tab ${tab === 'sinAbrir' ? 'activa' : ''}`}
+            onClick={() => cambiarTab('sinAbrir')}
+          >
+            Sin abrir <span className="tab-count">{totalSinAbrir}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'abiertas'}
+            className={`tab ${tab === 'abiertas' ? 'activa' : ''}`}
+            onClick={() => cambiarTab('abiertas')}
+          >
+            Abiertas <span className="tab-count">{totalAbiertas}</span>
+          </button>
+        </div>
+
         {secciones.map((sec) => {
-          const preguntas = filtroLetra
-            ? sec.preguntas.filter((p) => letraInicial(p.text) === filtroLetra)
-            : sec.preguntas
+          const preguntas = sec.preguntas.filter(
+            (p) =>
+              enTabVista(p) &&
+              (!filtroLetra || letraInicial(p.text) === filtroLetra),
+          )
           if (preguntas.length === 0) return null
           return (
           <section key={sec.titulo} className="seccion">
@@ -186,14 +235,19 @@ export default function App() {
           )
         })}
 
-        {filtroLetra &&
-          !secciones.some((sec) =>
-            sec.preguntas.some((p) => letraInicial(p.text) === filtroLetra),
-          ) && (
-            <p className="sin-resultados">
-              No hay preguntas que empiecen con «{filtroLetra}».
-            </p>
-          )}
+        {!planas.some(
+          (p) =>
+            enTabVista(p) &&
+            (!filtroLetra || letraInicial(p.text) === filtroLetra),
+        ) && (
+          <p className="sin-resultados">
+            {filtroLetra
+              ? `No hay preguntas que empiecen con «${filtroLetra}» en esta pestaña.`
+              : tab === 'sinAbrir'
+                ? '¡Has abierto todas las preguntas! 🎉'
+                : 'Aún no has abierto ninguna pregunta. Abre alguna en «Sin abrir» y aparecerá aquí.'}
+          </p>
+        )}
       </main>
 
       {/* Barra derecha: índice de filtro */}
