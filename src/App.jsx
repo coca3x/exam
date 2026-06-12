@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, useCallback } from 'react'
 import { secciones } from './data.js'
+import { ui, seccionTituloEn, preguntasEn } from './i18n.js'
 
 // Letra inicial "real" de una pregunta (primer carácter alfabético, en mayúscula).
 function letraInicial(texto) {
@@ -7,12 +8,26 @@ function letraInicial(texto) {
   return m ? m[0].toUpperCase() : '#'
 }
 
+// Texto/respuesta/título según el idioma activo (es = original, en = traducción).
+const textoDe = (p, lang) =>
+  lang === 'en' ? preguntasEn[p.n]?.text ?? p.text : p.text
+const respuestaDe = (p, lang) =>
+  lang === 'en' ? preguntasEn[p.n]?.respuesta ?? p.respuesta : p.respuesta
+const tituloDe = (titulo, lang) =>
+  lang === 'en' ? seccionTituloEn[titulo] ?? titulo : titulo
+
 // Lista plana de preguntas (con su sección) en el orden en que se muestran.
-function aplanar() {
+// La letra del índice se calcula sobre el texto en el idioma activo.
+function aplanar(lang) {
   const out = []
   secciones.forEach((sec, si) => {
     sec.preguntas.forEach((p) => {
-      out.push({ ...p, seccion: sec.titulo, seccionIdx: si, letra: letraInicial(p.text) })
+      out.push({
+        ...p,
+        seccion: sec.titulo,
+        seccionIdx: si,
+        letra: letraInicial(textoDe(p, lang)),
+      })
     })
   })
   return out
@@ -30,17 +45,28 @@ export default function App() {
     () => new Set(secciones.map((s) => s.titulo)),
   )
   const [menuAbierto, setMenuAbierto] = useState(false) // panel de secciones
+  const [lang, setLang] = useState('es') // 'es' | 'en'
   const refs = useRef({}) // n -> elemento DOM
   const arrastrando = useRef(false)
 
-  const planas = useMemo(aplanar, [])
+  const L = ui[lang] // textos de interfaz del idioma activo
 
-  // Secciones ordenadas alfabéticamente para el selector.
+  const planas = useMemo(() => aplanar(lang), [lang])
+
+  // Secciones ordenadas alfabéticamente (según el título en el idioma activo).
   const seccionesOrdenadas = useMemo(
     () =>
-      [...secciones].sort((a, b) => a.titulo.localeCompare(b.titulo, 'es')),
-    [],
+      [...secciones].sort((a, b) =>
+        tituloDe(a.titulo, lang).localeCompare(tituloDe(b.titulo, lang), lang),
+      ),
+    [lang],
   )
+
+  const cambiarIdioma = () => {
+    setLang((l) => (l === 'es' ? 'en' : 'es'))
+    setFiltroLetra(null)
+    setLetraActiva(null)
+  }
 
   // Condición base de pertenencia a la pestaña activa.
   const enTabBase = useCallback(
@@ -168,7 +194,7 @@ export default function App() {
           onPointerLeave={onPointerUp}
         >
           {burbuja && <div className="burbuja burbuja-izq">{burbuja}</div>}
-          <span className="indice-cap">Ir a</span>
+          <span className="indice-cap">{L.irA}</span>
           {letras.map((l) => (
             <button
               key={l}
@@ -185,8 +211,19 @@ export default function App() {
 
       <main className="contenido">
         <header className="cabecera">
-          <h1>Revisión de Preguntas</h1>
-          <p>Haz clic en cualquier pregunta para ver explicaciones detalladas.</p>
+          <div className="cabecera-top">
+            <h1>{L.titulo}</h1>
+            <button
+              type="button"
+              className="lang-toggle"
+              onClick={cambiarIdioma}
+              title={L.idiomaTitulo}
+              aria-label={L.idiomaTitulo}
+            >
+              {L.idiomaBtn}
+            </button>
+          </div>
+          <p>{L.subtitulo}</p>
         </header>
 
         <div className="tabs" role="tablist">
@@ -197,7 +234,7 @@ export default function App() {
             className={`tab ${tab === 'sinAbrir' ? 'activa' : ''}`}
             onClick={() => cambiarTab('sinAbrir')}
           >
-            Sin abrir <span className="tab-count">{totalSinAbrir}</span>
+            {L.sinAbrir} <span className="tab-count">{totalSinAbrir}</span>
           </button>
           <button
             type="button"
@@ -206,7 +243,7 @@ export default function App() {
             className={`tab ${tab === 'abiertas' ? 'activa' : ''}`}
             onClick={() => cambiarTab('abiertas')}
           >
-            Abiertas <span className="tab-count">{totalAbiertas}</span>
+            {L.abiertas} <span className="tab-count">{totalAbiertas}</span>
           </button>
         </div>
 
@@ -221,7 +258,7 @@ export default function App() {
             <span className="secciones-toggle-icono" aria-hidden>
               ☰
             </span>
-            <span className="secciones-toggle-texto">Secciones</span>
+            <span className="secciones-toggle-texto">{L.secciones}</span>
             <span className="secciones-toggle-conteo">
               {seccionesVisibles.size}/{secciones.length}
             </span>
@@ -252,7 +289,7 @@ export default function App() {
                     )
                   }
                 >
-                  {todasVisibles ? 'Ocultar todas' : 'Mostrar todas'}
+                  {todasVisibles ? L.ocultarTodas : L.mostrarTodas}
                 </button>
                 {seccionesOrdenadas.map((sec) => {
                   const activa = seccionesVisibles.has(sec.titulo)
@@ -267,7 +304,9 @@ export default function App() {
                       <span className="panel-check" aria-hidden>
                         {activa ? '✓' : ''}
                       </span>
-                      <span className="panel-titulo">{sec.titulo}</span>
+                      <span className="panel-titulo">
+                        {tituloDe(sec.titulo, lang)}
+                      </span>
                     </button>
                   )
                 })}
@@ -281,12 +320,12 @@ export default function App() {
           const preguntas = sec.preguntas.filter(
             (p) =>
               enTabVista(p) &&
-              (!filtroLetra || letraInicial(p.text) === filtroLetra),
+              (!filtroLetra || letraInicial(textoDe(p, lang)) === filtroLetra),
           )
           if (preguntas.length === 0) return null
           return (
           <section key={sec.titulo} className="seccion">
-            <h2 className="seccion-titulo">{sec.titulo}</h2>
+            <h2 className="seccion-titulo">{tituloDe(sec.titulo, lang)}</h2>
             <div className="lista">
               {preguntas.map((p) => {
                 const open = abierta === p.n
@@ -307,14 +346,16 @@ export default function App() {
                     >
                       <span className="icono">{open ? '−' : '—'}</span>
                       <span className="num">{p.n}.</span>
-                      <span className="pregunta">{p.text}</span>
+                      <span className="pregunta">{textoDe(p, lang)}</span>
                     </button>
                     {open && (
                       <div className="item-cuerpo">
                         <p className="respuesta-label">
-                          Respuesta correcta ({p.opcion}):
+                          {L.respuestaCorrecta} ({p.opcion}):
                         </p>
-                        <p className="respuesta-texto">{p.respuesta}</p>
+                        <p className="respuesta-texto">
+                          {respuestaDe(p, lang)}
+                        </p>
                       </div>
                     )}
                   </article>
@@ -329,16 +370,16 @@ export default function App() {
           (p) =>
             enTabVista(p) &&
             seccionesVisibles.has(p.seccion) &&
-            (!filtroLetra || letraInicial(p.text) === filtroLetra),
+            (!filtroLetra || p.letra === filtroLetra),
         ) && (
           <p className="sin-resultados">
             {seccionesVisibles.size === 0
-              ? 'No hay secciones seleccionadas. Marca al menos una arriba para ver preguntas.'
+              ? L.sinSecciones
               : filtroLetra
-              ? `No hay preguntas que empiecen con «${filtroLetra}» en esta pestaña.`
+              ? L.sinLetra(filtroLetra)
               : tab === 'sinAbrir'
-                ? '¡Has abierto todas las preguntas! 🎉'
-                : 'Aún no has abierto ninguna pregunta. Abre alguna en «Sin abrir» y aparecerá aquí.'}
+                ? L.todasAbiertas
+                : L.ningunaAbierta}
           </p>
         )}
       </main>
@@ -347,7 +388,7 @@ export default function App() {
       <aside className="barra-derecha">
         {/* Índice de filtro: muestra solo las preguntas con esa letra */}
         <nav className="indice indice-filtro" aria-label="Filtrar por letra">
-          <span className="indice-cap">Filtrar</span>
+          <span className="indice-cap">{L.filtrar}</span>
           {letras.map((l) => (
             <button
               key={l}
@@ -363,9 +404,9 @@ export default function App() {
             className="indice-limpiar"
             onClick={() => setFiltroLetra(null)}
             disabled={!filtroLetra}
-            title="Mostrar todas las preguntas"
+            title={L.mostrarTodasPreguntas}
           >
-            Limpiar
+            {L.limpiar}
           </button>
         </nav>
       </aside>

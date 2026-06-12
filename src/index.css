@@ -46,11 +46,40 @@ body {
   padding: 40px 32px 80px;
 }
 
+.cabecera-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .cabecera h1 {
   font-size: 22px;
   font-weight: 600;
   margin: 0 0 6px;
   color: #111827;
+}
+
+.lang-toggle {
+  flex-shrink: 0;
+  border: 1px solid var(--gris-borde);
+  background: #fff;
+  color: var(--azul);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  min-width: 38px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.lang-toggle:hover {
+  background: var(--azul);
+  color: #fff;
+  border-color: var(--azul);
 }
 
 .cabecera p {
