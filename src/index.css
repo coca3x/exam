@@ -114,6 +114,130 @@ body {
   color: #fff;
 }
 
+/* ---------- Filtro de secciones (desplegable) ---------- */
+.secciones-menu {
+  position: relative;
+  margin-bottom: 24px;
+}
+
+.secciones-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--gris-borde);
+  background: #fff;
+  color: #374151;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 9px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.secciones-toggle:hover {
+  border-color: #c7ccd4;
+}
+
+.secciones-toggle.abierto {
+  border-color: var(--azul);
+}
+
+.secciones-toggle-icono {
+  font-size: 13px;
+  color: var(--gris-texto);
+}
+
+.secciones-toggle-conteo {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: var(--gris-claro);
+  color: var(--gris-texto);
+}
+
+.secciones-toggle-chevron {
+  font-size: 10px;
+  color: var(--gris-texto);
+  transition: transform 0.15s ease;
+}
+
+.secciones-toggle.abierto .secciones-toggle-chevron {
+  transform: rotate(180deg);
+}
+
+/* Capa invisible que cierra el panel al tocar fuera */
+.secciones-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+}
+
+.secciones-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 11;
+  min-width: 260px;
+  max-width: min(360px, 90vw);
+  max-height: 60vh;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid var(--gris-borde);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  padding: 6px;
+  animation: aparecer 0.15s ease;
+}
+
+.panel-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: #374151;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.1s ease;
+}
+
+.panel-item:hover {
+  background: var(--gris-claro);
+}
+
+.panel-item.activa {
+  color: var(--azul);
+  font-weight: 600;
+}
+
+.panel-check {
+  width: 14px;
+  flex-shrink: 0;
+  color: var(--azul);
+  font-weight: 700;
+  text-align: center;
+}
+
+.panel-todas {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--azul);
+  justify-content: center;
+  border-bottom: 1px solid var(--gris-borde);
+  border-radius: 6px 6px 0 0;
+  margin-bottom: 4px;
+}
+
 /* ---------- Secciones ---------- */
 .seccion {
   margin-bottom: 28px;

@@ -25,10 +25,22 @@ export default function App() {
   const [letraActiva, setLetraActiva] = useState(null)
   const [filtroLetra, setFiltroLetra] = useState(null) // filtra solo preguntas con esa letra
   const [burbuja, setBurbuja] = useState(null) // letra mostrada en la burbuja al arrastrar
+  // Secciones marcadas como visibles en la vista principal (por defecto: todas).
+  const [seccionesVisibles, setSeccionesVisibles] = useState(
+    () => new Set(secciones.map((s) => s.titulo)),
+  )
+  const [menuAbierto, setMenuAbierto] = useState(false) // panel de secciones
   const refs = useRef({}) // n -> elemento DOM
   const arrastrando = useRef(false)
 
   const planas = useMemo(aplanar, [])
+
+  // Secciones ordenadas alfabéticamente para el selector.
+  const seccionesOrdenadas = useMemo(
+    () =>
+      [...secciones].sort((a, b) => a.titulo.localeCompare(b.titulo, 'es')),
+    [],
+  )
 
   // Condición base de pertenencia a la pestaña activa.
   const enTabBase = useCallback(
@@ -80,6 +92,17 @@ export default function App() {
     },
     [primeraPorLetra],
   )
+
+  const toggleSeccion = (titulo) => {
+    setSeccionesVisibles((prev) => {
+      const next = new Set(prev)
+      if (next.has(titulo)) next.delete(titulo)
+      else next.add(titulo)
+      return next
+    })
+  }
+
+  const todasVisibles = seccionesVisibles.size === secciones.length
 
   const toggle = (n) => {
     setAbierta((prev) => (prev === n ? null : n))
@@ -187,7 +210,74 @@ export default function App() {
           </button>
         </div>
 
+        {/* Selector desplegable de secciones visibles en la vista principal */}
+        <div className="secciones-menu">
+          <button
+            type="button"
+            className={`secciones-toggle ${menuAbierto ? 'abierto' : ''}`}
+            aria-expanded={menuAbierto}
+            onClick={() => setMenuAbierto((v) => !v)}
+          >
+            <span className="secciones-toggle-icono" aria-hidden>
+              ☰
+            </span>
+            <span className="secciones-toggle-texto">Secciones</span>
+            <span className="secciones-toggle-conteo">
+              {seccionesVisibles.size}/{secciones.length}
+            </span>
+            <span className="secciones-toggle-chevron" aria-hidden>
+              ▾
+            </span>
+          </button>
+
+          {menuAbierto && (
+            <>
+              <div
+                className="secciones-backdrop"
+                onClick={() => setMenuAbierto(false)}
+              />
+              <div
+                className="secciones-panel"
+                role="group"
+                aria-label="Secciones visibles"
+              >
+                <button
+                  type="button"
+                  className="panel-item panel-todas"
+                  onClick={() =>
+                    setSeccionesVisibles(
+                      todasVisibles
+                        ? new Set()
+                        : new Set(secciones.map((s) => s.titulo)),
+                    )
+                  }
+                >
+                  {todasVisibles ? 'Ocultar todas' : 'Mostrar todas'}
+                </button>
+                {seccionesOrdenadas.map((sec) => {
+                  const activa = seccionesVisibles.has(sec.titulo)
+                  return (
+                    <button
+                      key={sec.titulo}
+                      type="button"
+                      className={`panel-item ${activa ? 'activa' : ''}`}
+                      aria-pressed={activa}
+                      onClick={() => toggleSeccion(sec.titulo)}
+                    >
+                      <span className="panel-check" aria-hidden>
+                        {activa ? '✓' : ''}
+                      </span>
+                      <span className="panel-titulo">{sec.titulo}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </>
+          )}
+        </div>
+
         {secciones.map((sec) => {
+          if (!seccionesVisibles.has(sec.titulo)) return null
           const preguntas = sec.preguntas.filter(
             (p) =>
               enTabVista(p) &&
@@ -238,10 +328,13 @@ export default function App() {
         {!planas.some(
           (p) =>
             enTabVista(p) &&
+            seccionesVisibles.has(p.seccion) &&
             (!filtroLetra || letraInicial(p.text) === filtroLetra),
         ) && (
           <p className="sin-resultados">
-            {filtroLetra
+            {seccionesVisibles.size === 0
+              ? 'No hay secciones seleccionadas. Marca al menos una arriba para ver preguntas.'
+              : filtroLetra
               ? `No hay preguntas que empiecen con «${filtroLetra}» en esta pestaña.`
               : tab === 'sinAbrir'
                 ? '¡Has abierto todas las preguntas! 🎉'
